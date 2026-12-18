@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Binance H4 Peak Bot (Spot ∩ Futures + Pivot)</title>
+  <title>Binance H4 Peak Bot (Spot ∩ Futures + Pivot + Telegram)</title>
   <style>
     :root {
       --bg: #0b0e11; --card: #181a20; --border: #2b3139;
@@ -12,13 +12,13 @@
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; padding: 14px; background: var(--bg); color: var(--text); font-size: 14px; }
-    .container { max-width: 1220px; margin: 0 auto; }
+    .container { max-width: 1240px; margin: 0 auto; }
     .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
     h1 { font-size: 18px; margin: 0; color: var(--yellow); }
     .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #2b3139; color: var(--muted); }
     .badge.on { background: rgba(14,203,129,0.2); color: var(--green); }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; }
     .field { display: flex; flex-direction: column; gap: 4px; }
     label { font-size: 12px; color: var(--muted); }
     input, select {
@@ -26,6 +26,8 @@
       padding: 8px 10px; border-radius: 6px; font-size: 14px; outline: none;
     }
     input:focus, select:focus { border-color: var(--yellow); }
+    .check-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
+    .check-row input { width: auto; }
     .actions { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     button {
       background: var(--yellow); color: #111; border: none; padding: 9px 16px;
@@ -39,7 +41,7 @@
     .progress-fill { height: 100%; width: 0%; background: var(--yellow); transition: width 0.2s; }
     .status { font-size: 12px; color: var(--muted); margin-top: 6px; }
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 940px; }
+    table { width: 100%; border-collapse: collapse; min-width: 960px; }
     th, td { padding: 9px 8px; text-align: left; border-bottom: 1px solid var(--border); font-size: 13px; }
     th { color: var(--muted); font-weight: 600; font-size: 12px; }
     .pos { color: var(--green); } .neg { color: var(--red); }
@@ -62,7 +64,7 @@
 <body>
   <div class="container">
     <div class="header">
-      <h1>Binance H4 Peak Bot — Spot ∩ Futures + Standard Pivot</h1>
+      <h1>Binance H4 Peak Bot — Spot ∩ Futures + Pivot + Telegram</h1>
       <span class="badge" id="botBadge">BOT: ĐANG TẮT</span>
     </div>
 
@@ -70,11 +72,11 @@
       <div class="grid">
         <div class="field">
           <label>Ngưỡng Vol / MA20</label>
-          <input type="number" id="volThreshold" value="2.0" min="1" max="20" step="0.1" />
+          <input type="number" id="volThreshold" value="2.2" min="1" max="20" step="0.1" />
         </div>
         <div class="field">
-          <label>Ngưỡng |Spread F-S| (%)</label>
-          <input type="number" id="spreadThreshold" value="1.5" min="0.1" max="20" step="0.1" />
+          <label>Spread dương F-S tối thiểu (%)</label>
+          <input type="number" id="spreadThreshold" value="1.0" min="0" max="20" step="0.1" />
         </div>
         <div class="field">
           <label>Biên độ chạm Pivot (%)</label>
@@ -92,7 +94,7 @@
           <label>Ngưỡng Score báo đỉnh</label>
           <select id="minScore">
             <option value="2">Từ 2/4</option>
-            <option value="3" selected>Từ 3/4 (Ưu tiên)</option>
+            <option value="3" selected>Từ 3/4 (Chuẩn)</option>
             <option value="4">Chỉ 4/4 (Đủ bộ)</option>
           </select>
         </div>
@@ -110,16 +112,42 @@
         </div>
       </div>
 
+      <div class="grid" style="margin-top:10px;">
+        <div class="field" style="grid-column: span 2;">
+          <label>Telegram Bot Token</label>
+          <input type="password" id="tgToken" placeholder="123456789:ABCdefGhIjKlMnOpQrStUvWxYz" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label>Telegram Chat ID</label>
+          <input type="text" id="tgChatId" placeholder="-1001234567890 hoặc 987654321" />
+        </div>
+        <div class="field">
+          <label>Gộp tin nhắn Telegram</label>
+          <select id="tgBatchMode">
+            <option value="digest" selected>Gộp 1 tin / lượt quét</option>
+            <option value="each">Gửi từng coin riêng</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="check-row">
+        <input type="checkbox" id="tgEnabled" checked />
+        <label for="tgEnabled" style="color:var(--text); cursor:pointer;">Bật gửi cảnh báo qua Telegram khi có tín hiệu mới</label>
+        <input type="checkbox" id="tgSaveLocal" checked style="margin-left:12px;" />
+        <label for="tgSaveLocal" style="color:var(--muted); cursor:pointer;">Lưu Token/Chat ID trên trình duyệt này</label>
+      </div>
+
       <div class="actions">
         <button id="toggleBotBtn" onclick="toggleBot()">Bật Bot tự động</button>
         <button id="scanNowBtn" class="secondary" onclick="runScan()">Quét ngay 1 lần</button>
+        <button class="secondary" onclick="testTelegram()">Test Telegram</button>
         <button class="secondary" onclick="clearLogs()">Xóa lịch sử</button>
         <span class="status" id="poolStatus" style="margin:0;">Cặp Spot ∩ Futures: chưa tải</span>
       </div>
 
       <div class="progress-wrap">
         <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
-        <div class="status" id="statusText">Sẵn sàng. Chỉ quét các cặp USDT đang giao dịch ở cả Spot và Futures.</div>
+        <div class="status" id="statusText">Sẵn sàng. Nhập Token & Chat ID rồi bấm "Test Telegram" để kiểm tra.</div>
       </div>
     </div>
 
@@ -148,12 +176,12 @@
     </div>
 
     <div class="card">
-      <div style="font-weight:600; margin-bottom:8px;">Lịch sử cảnh báo (lưu cục bộ trên trình duyệt)</div>
+      <div style="font-weight:600; margin-bottom:8px;">Lịch sử cảnh báo & trạng thái Telegram</div>
       <div class="log-list" id="logList">
         <div class="log-item" style="color:#848e9c;">Chưa có cảnh báo nào được ghi nhận.</div>
       </div>
       <div class="note" style="margin-top:10px;">
-        • Danh sách được giao từ <code>api.binance.com/api/v3/exchangeInfo</code> và <code>fapi.binance.com/fapi/v1/exchangeInfo</code> (trạng thái <code>TRADING</code> ở cả hai).
+        • Có kèm SL tham khảo <code>+5%</code> từ giá Spot hiện tại trong nội dung Telegram. Nếu mở qua <code>file://</code> mà bị chặn gửi do mạng/extension, hãy chạy qua local server hoặc kiểm tra lại Token/Chat ID.
       </div>
     </div>
   </div>
@@ -162,7 +190,32 @@
     let botTimer = null;
     let isScanning = false;
     const alertCooldown = new Map();
-    let alertLogs = JSON.parse(localStorage.getItem("peak_bot_spot_fut_logs_v1") || "[]");
+    let alertLogs = JSON.parse(localStorage.getItem("peak_bot_tg_logs_v1") || "[]");
+
+    const savedCfg = JSON.parse(localStorage.getItem("peak_bot_tg_cfg_v1") || "{}");
+    if (savedCfg.token) document.getElementById("tgToken").value = savedCfg.token;
+    if (savedCfg.chatId) document.getElementById("tgChatId").value = savedCfg.chatId;
+    if (typeof savedCfg.enabled === "boolean") document.getElementById("tgEnabled").checked = savedCfg.enabled;
+    if (savedCfg.batchMode) document.getElementById("tgBatchMode").value = savedCfg.batchMode;
+
+    ["tgToken", "tgChatId", "tgEnabled", "tgBatchMode", "tgSaveLocal"].forEach(id => {
+      document.getElementById(id).addEventListener("change", saveTelegramConfig);
+    });
+
+    function saveTelegramConfig() {
+      const saveLocal = document.getElementById("tgSaveLocal").checked;
+      if (!saveLocal) {
+        localStorage.removeItem("peak_bot_tg_cfg_v1");
+        return;
+      }
+      localStorage.setItem("peak_bot_tg_cfg_v1", JSON.stringify({
+        token: document.getElementById("tgToken").value.trim(),
+        chatId: document.getElementById("tgChatId").value.trim(),
+        enabled: document.getElementById("tgEnabled").checked,
+        batchMode: document.getElementById("tgBatchMode").value
+      }));
+    }
+
     renderLogs();
 
     function fmtPrice(p) {
@@ -194,12 +247,7 @@
     function calcStandardPivot(candle) {
       const { high: H, low: L, close: C } = candle;
       const PP = (H + L + C) / 3;
-      return {
-        PP,
-        R1: 2 * PP - L,
-        R2: PP + (H - L),
-        R3: H + 2 * (PP - L)
-      };
+      return { PP, R1: 2 * PP - L, R2: PP + (H - L), R3: H + 2 * (PP - L) };
     }
 
     function matchPivotResistance(peakHigh, pivots, mode, tolPct) {
@@ -234,6 +282,33 @@
       return false;
     }
 
+    async function sendTelegramMessage(text) {
+      const token = document.getElementById("tgToken").value.trim();
+      const chatId = document.getElementById("tgChatId").value.trim();
+      if (!token || !chatId) return { ok: false, error: "Thiếu Token hoặc Chat ID" };
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) return { ok: false, error: data.description || ("HTTP " + res.status) };
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: e.message };
+      }
+    }
+
+    async function testTelegram() {
+      saveTelegramConfig();
+      const ts = new Date().toLocaleString("vi-VN");
+      const r = await sendTelegramMessage(`🔔 Test Binance H4 Peak Bot (${ts})\nKết nối Telegram thành công.`);
+      const msg = r.ok ? "Telegram Test: OK" : "Telegram Test lỗi: " + r.error;
+      document.getElementById("statusText").textContent = msg;
+      pushLog(ts, msg);
+    }
+
     async function loadSpotFuturesIntersection() {
       const poolEl = document.getElementById("poolStatus");
       const [spotInfoRes, futInfoRes, futPremRes, spotTickRes] = await Promise.all([
@@ -255,18 +330,15 @@
           .filter(s => s.quoteAsset === "USDT" && s.contractType === "PERPETUAL" && s.status === "TRADING")
           .map(s => s.symbol)
       );
-
       const spotSet = new Set(
         (spotInfo.symbols || [])
           .filter(s => s.quoteAsset === "USDT" && s.status === "TRADING" && !/(UP|DOWN|BULL|BEAR)USDT$/.test(s.symbol))
           .map(s => s.symbol)
       );
-
       const futMap = new Map();
       for (const p of futPrem) {
-        futMap.set(p.symbol, { markPrice: parseFloat(p.markPrice), funding: parseFloat(p.lastFundingRate) });
+        futMap.set(p.symbol, { markPrice: parseFloat(p.markPrice) });
       }
-
       const intersected = (spotTicks || [])
         .filter(t => spotSet.has(t.symbol) && futSet.has(t.symbol) && futMap.has(t.symbol))
         .sort((a, b) => parseFloat(b.quoteVolume) - parseFloat(a.quoteVolume))
@@ -280,16 +352,13 @@
     async function analyzeCoin(sym, futMap, cfg) {
       const fut = futMap.get(sym);
       if (!fut || !Number.isFinite(fut.markPrice)) return null;
-
       try {
         const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=4h&limit=40`);
         if (!res.ok) return null;
         const raw = await res.json();
         if (!Array.isArray(raw) || raw.length < 35) return null;
 
-        const candles = raw.map(k => ({
-          open: +k[1], high: +k[2], low: +k[3], close: +k[4], vol: +k[5]
-        }));
+        const candles = raw.map(k => ({ open: +k[1], high: +k[2], low: +k[3], close: +k[4], vol: +k[5] }));
         const rsis = calcRSI(candles.map(c => c.close), 14);
         const n = candles.length;
         const startIdx = n - 18;
@@ -302,14 +371,11 @@
         for (let i = startIdx; i < n; i++) if (candles[i].high > max72) max72 = candles[i].high;
         if (peakCandle.high < max72 * 0.985) return null;
 
-        const refCandle = candles[Math.max(0, peakIdx - 1)];
-        const pivots = calcStandardPivot(refCandle);
+        const pivots = calcStandardPivot(candles[Math.max(0, peakIdx - 1)]);
         const pivotMatch = matchPivotResistance(peakCandle.high, pivots, cfg.pivotLevelMode, cfg.pivotTol);
 
         let volSum = 0, volCnt = 0;
-        for (let i = Math.max(0, peakIdx - 19); i <= peakIdx; i++) {
-          volSum += candles[i].vol; volCnt++;
-        }
+        for (let i = Math.max(0, peakIdx - 19); i <= peakIdx; i++) { volSum += candles[i].vol; volCnt++; }
         const volRatio = (volSum / Math.max(volCnt, 1)) > 0 ? peakCandle.vol / (volSum / volCnt) : 1;
 
         const range = Math.max(peakCandle.high - peakCandle.low, 1e-12);
@@ -321,7 +387,7 @@
         const spotPrice = c2.close;
         const futPrice = fut.markPrice;
         const spreadPct = spotPrice > 0 ? ((futPrice - spotPrice) / spotPrice) * 100 : 0;
-        const spreadHit = Math.abs(spreadPct) >= cfg.spreadThreshold;
+        const spreadHit = spreadPct >= cfg.spreadThreshold;
         const pivHit = Boolean(pivotMatch);
 
         const score = (bearDiv ? 1 : 0) + (volSpike ? 1 : 0) + (spreadHit ? 1 : 0) + (pivHit ? 1 : 0);
@@ -336,18 +402,35 @@
       }
     }
 
+    function formatCoinLine(a) {
+      const sp = `${a.spreadPct >= 0 ? "+" : ""}${a.spreadPct.toFixed(2)}%`;
+      const pv = a.pivotMatch ? `${a.pivotMatch.name} (${a.pivotMatch.diffPct >= 0 ? "+" : ""}${a.pivotMatch.diffPct.toFixed(2)}%)` : "-";
+      const sl = fmtPrice(a.spotPrice * 1.05);
+      const signs = [
+        a.bearDiv ? "RSI Div" : "",
+        a.volSpike ? `Vol ${a.volRatio.toFixed(1)}x` : "",
+        a.spreadHit ? `Spr ${sp}` : "",
+        a.pivHit ? `Piv ${pv}` : "",
+        a.topWick >= 40 ? `Râu ${a.topWick.toFixed(0)}%` : ""
+      ].filter(Boolean).join(", ");
+      return `• [${a.score}/4] ${a.sym} | S:${fmtPrice(a.spotPrice)} F:${fmtPrice(a.futPrice)} | SL5%:${sl} | ${signs}`;
+    }
+
     async function runScan() {
       if (isScanning) return;
       isScanning = true;
+      saveTelegramConfig();
 
       const cfg = {
-        volThreshold: parseFloat(document.getElementById("volThreshold").value) || 2.0,
-        spreadThreshold: parseFloat(document.getElementById("spreadThreshold").value) || 1.5,
+        volThreshold: parseFloat(document.getElementById("volThreshold").value) || 2.2,
+        spreadThreshold: parseFloat(document.getElementById("spreadThreshold").value) || 1.0,
         pivotTol: parseFloat(document.getElementById("pivotTol").value) || 0.6,
         pivotLevelMode: document.getElementById("pivotLevelMode").value,
         minScore: parseInt(document.getElementById("minScore").value, 10) || 3,
         maxPairs: parseInt(document.getElementById("maxPairs").value, 10) || 0,
-        cooldownMs: (parseInt(document.getElementById("cooldownMin").value, 10) || 240) * 60 * 1000
+        cooldownMs: (parseInt(document.getElementById("cooldownMin").value, 10) || 240) * 60 * 1000,
+        tgEnabled: document.getElementById("tgEnabled").checked,
+        tgBatchMode: document.getElementById("tgBatchMode").value
       };
 
       const scanBtn = document.getElementById("scanNowBtn");
@@ -376,39 +459,48 @@
         renderSignals(hits);
 
         const now = Date.now();
-        let newCount = 0;
         const ts = new Date().toLocaleString("vi-VN");
-        hits.forEach(a => {
+        const freshAlerts = hits.filter(a => {
           const last = alertCooldown.get(a.sym) || 0;
           if (now - last >= cfg.cooldownMs) {
             alertCooldown.set(a.sym, now);
-            newCount++;
-            const sp = `${a.spreadPct >= 0 ? "+" : ""}${a.spreadPct.toFixed(2)}%`;
-            const pv = a.pivotMatch ? `${a.pivotMatch.name} (${a.pivotMatch.diffPct >= 0 ? "+" : ""}${a.pivotMatch.diffPct.toFixed(2)}%)` : "-";
-            const flags = [
-              a.bearDiv ? "RSI Div" : "",
-              a.volSpike ? `Vol ${a.volRatio.toFixed(1)}x` : "",
-              a.spreadHit ? `Spread ${sp}` : "",
-              a.pivHit ? `Pivot ${pv}` : "",
-              a.topWick >= 40 ? `Râu ${a.topWick.toFixed(0)}%` : ""
-            ].filter(Boolean).join(" | ");
-            alertLogs.unshift({ time: ts, text: `[${a.score}/4] ${a.sym} S:${fmtPrice(a.spotPrice)} / F:${fmtPrice(a.futPrice)} — ${flags}` });
+            return true;
           }
+          return false;
         });
 
-        if (newCount > 0) {
-          alertLogs = alertLogs.slice(0, 150);
-          localStorage.setItem("peak_bot_spot_fut_logs_v1", JSON.stringify(alertLogs));
-          renderLogs();
+        freshAlerts.forEach(a => pushLog(ts, formatCoinLine(a)));
+
+        let tgStatus = "";
+        if (cfg.tgEnabled && freshAlerts.length > 0) {
+          if (cfg.tgBatchMode === "digest") {
+            const msg = `🚨 H4 Peak Alerts (${ts}) — ${freshAlerts.length} cặp\n` + freshAlerts.map(formatCoinLine).join("\n");
+            const r = await sendTelegramMessage(msg);
+            tgStatus = r.ok ? " | Telegram: đã gửi" : ` | Telegram lỗi: ${r.error}`;
+          } else {
+            let okCnt = 0;
+            for (const a of freshAlerts) {
+              const r = await sendTelegramMessage(`🚨 H4 Peak Alert (${ts})\n` + formatCoinLine(a));
+              if (r.ok) okCnt++;
+            }
+            tgStatus = ` | Telegram: ${okCnt}/${freshAlerts.length}`;
+          }
         }
 
-        statusText.textContent = `Hoàn tất lúc ${new Date().toLocaleTimeString("vi-VN")} — ${hits.length} cặp khớp (Ghi mới: ${newCount}).`;
+        statusText.textContent = `Hoàn tất ${new Date().toLocaleTimeString("vi-VN")} — ${hits.length} khớp, ${freshAlerts.length} mới${tgStatus}.`;
       } catch (e) {
         statusText.textContent = "Lỗi quét: " + e.message;
       } finally {
         scanBtn.disabled = false;
         isScanning = false;
       }
+    }
+
+    function pushLog(time, text) {
+      alertLogs.unshift({ time, text });
+      alertLogs = alertLogs.slice(0, 200);
+      localStorage.setItem("peak_bot_tg_logs_v1", JSON.stringify(alertLogs));
+      renderLogs();
     }
 
     function renderSignals(list) {
@@ -424,14 +516,12 @@
           ? `<strong>${r.pivotMatch.name}</strong> (${r.pivotMatch.diffPct >= 0 ? "+" : ""}${r.pivotMatch.diffPct.toFixed(2)}%)`
           : '<span style="color:#848e9c;">-</span>';
         const rLevels = `${fmtPrice(r.pivots.R1)} / ${fmtPrice(r.pivots.R2)} / ${fmtPrice(r.pivots.R3)}`;
-
         const tags = [];
         if (r.bearDiv) tags.push('<span class="tag div">RSI Div</span>');
         if (r.volSpike) tags.push('<span class="tag vol">Vol Spike</span>');
         if (r.spreadHit) tags.push('<span class="tag spr">Spread</span>');
         if (r.pivHit) tags.push('<span class="tag piv">Pivot</span>');
         if (r.topWick >= 40) tags.push('<span class="tag wick">Râu dài</span>');
-
         return `
           <tr>
             <td><span class="score-pill ${sCls}">${r.score}/4</span></td>
@@ -461,7 +551,7 @@
 
     function clearLogs() {
       alertLogs = [];
-      localStorage.removeItem("peak_bot_spot_fut_logs_v1");
+      localStorage.removeItem("peak_bot_tg_logs_v1");
       renderLogs();
     }
 
