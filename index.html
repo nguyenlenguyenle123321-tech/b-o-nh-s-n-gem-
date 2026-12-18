@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Binance H4 Peak Bot (Spot ∩ Futures + Pivot)</title>
+  <style>
+    :root {
+      --bg: #0b0e11; --card: #181a20; --border: #2b3139;
+      --text: #eaecef; --muted: #848e9c; --yellow: #f0b90b;
+      --red: #f6465d; --green: #0ecb81; --blue: #38bdf8; --purple: #c084fc;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 14px; background: var(--bg); color: var(--text); font-size: 14px; }
+    .container { max-width: 1220px; margin: 0 auto; }
+    .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+    h1 { font-size: 18px; margin: 0; color: var(--yellow); }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #2b3139; color: var(--muted); }
+    .badge.on { background: rgba(14,203,129,0.2); color: var(--green); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    label { font-size: 12px; color: var(--muted); }
+    input, select {
+      background: #0b0e11; border: 1px solid var(--border); color: var(--text);
+      padding: 8px 10px; border-radius: 6px; font-size: 14px; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--yellow); }
+    .actions { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button {
+      background: var(--yellow); color: #111; border: none; padding: 9px 16px;
+      border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 14px;
+    }
+    button.stop { background: var(--red); color: #fff; }
+    button.secondary { background: #2b3139; color: var(--text); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .progress-wrap { margin-top: 10px; }
+    .progress-bar { width: 100%; height: 6px; background: #2b3139; border-radius: 99px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: var(--yellow); transition: width 0.2s; }
+    .status { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 940px; }
+    th, td { padding: 9px 8px; text-align: left; border-bottom: 1px solid var(--border); font-size: 13px; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    .pos { color: var(--green); } .neg { color: var(--red); }
+    .score-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 12px; background: #2b3139; }
+    .s4 { background: rgba(246,70,93,0.28); color: #ff8a9b; border: 1px solid rgba(246,70,93,0.55); }
+    .s3 { background: rgba(240,185,11,0.24); color: var(--yellow); }
+    .s2 { background: rgba(56,189,248,0.18); color: var(--blue); }
+    .tag { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 11px; margin: 1px 2px 1px 0; background: #2b3139; }
+    .tag.div { background: rgba(246,70,93,0.2); color: #ff8a9b; }
+    .tag.vol { background: rgba(240,185,11,0.2); color: var(--yellow); }
+    .tag.spr { background: rgba(56,189,248,0.2); color: var(--blue); }
+    .tag.piv { background: rgba(192,132,252,0.22); color: var(--purple); }
+    .tag.wick { background: rgba(255,255,255,0.12); color: #e2e8f0; }
+    .log-list { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .log-item { background: #0b0e11; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 12px; line-height: 1.4; }
+    .log-time { color: var(--muted); font-size: 11px; margin-right: 6px; }
+    .note { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Binance H4 Peak Bot — Spot ∩ Futures + Standard Pivot</h1>
+      <span class="badge" id="botBadge">BOT: ĐANG TẮT</span>
+    </div>
+
+    <div class="card">
+      <div class="grid">
+        <div class="field">
+          <label>Ngưỡng Vol / MA20</label>
+          <input type="number" id="volThreshold" value="2.0" min="1" max="20" step="0.1" />
+        </div>
+        <div class="field">
+          <label>Ngưỡng |Spread F-S| (%)</label>
+          <input type="number" id="spreadThreshold" value="1.5" min="0.1" max="20" step="0.1" />
+        </div>
+        <div class="field">
+          <label>Biên độ chạm Pivot (%)</label>
+          <input type="number" id="pivotTol" value="0.6" min="0.1" max="5" step="0.1" />
+        </div>
+        <div class="field">
+          <label>Mức kháng cự Pivot</label>
+          <select id="pivotLevelMode">
+            <option value="R1_PLUS" selected>R1 / R2 / R3</option>
+            <option value="R2_PLUS">R2 / R3 (khắt khe)</option>
+            <option value="ALL_RES">PP / R1 / R2 / R3</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Ngưỡng Score báo đỉnh</label>
+          <select id="minScore">
+            <option value="2">Từ 2/4</option>
+            <option value="3" selected>Từ 3/4 (Ưu tiên)</option>
+            <option value="4">Chỉ 4/4 (Đủ bộ)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Số cặp Top (0 = tất cả khớp)</label>
+          <input type="number" id="maxPairs" value="0" min="0" max="1000" step="25" />
+        </div>
+        <div class="field">
+          <label>Chu kỳ quét (phút)</label>
+          <input type="number" id="intervalMin" value="15" min="1" max="240" step="1" />
+        </div>
+        <div class="field">
+          <label>Chống lặp mỗi coin (phút)</label>
+          <input type="number" id="cooldownMin" value="240" min="15" max="1440" step="15" />
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="toggleBotBtn" onclick="toggleBot()">Bật Bot tự động</button>
+        <button id="scanNowBtn" class="secondary" onclick="runScan()">Quét ngay 1 lần</button>
+        <button class="secondary" onclick="clearLogs()">Xóa lịch sử</button>
+        <span class="status" id="poolStatus" style="margin:0;">Cặp Spot ∩ Futures: chưa tải</span>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="status" id="statusText">Sẵn sàng. Chỉ quét các cặp USDT đang giao dịch ở cả Spot và Futures.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:600; margin-bottom:8px;">Tín hiệu đỉnh mới nhất (Spot ∩ Futures, Khung H4)</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Score</th>
+              <th>Cặp</th>
+              <th>Spot / Futures</th>
+              <th>RSI đỉnh</th>
+              <th>Vol / MA20</th>
+              <th>Spread F-S</th>
+              <th>Pivot gần nhất</th>
+              <th>R1 / R2 / R3</th>
+              <th>Dấu hiệu</th>
+            </tr>
+          </thead>
+          <tbody id="signalBody">
+            <tr><td colspan="9" style="text-align:center; color:#848e9c; padding:18px;">Chưa có dữ liệu. Nhấn "Quét ngay 1 lần" hoặc "Bật Bot tự động".</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:600; margin-bottom:8px;">Lịch sử cảnh báo (lưu cục bộ trên trình duyệt)</div>
+      <div class="log-list" id="logList">
+        <div class="log-item" style="color:#848e9c;">Chưa có cảnh báo nào được ghi nhận.</div>
+      </div>
+      <div class="note" style="margin-top:10px;">
+        • Danh sách được giao từ <code>api.binance.com/api/v3/exchangeInfo</code> và <code>fapi.binance.com/fapi/v1/exchangeInfo</code> (trạng thái <code>TRADING</code> ở cả hai).
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let botTimer = null;
+    let isScanning = false;
+    const alertCooldown = new Map();
+    let alertLogs = JSON.parse(localStorage.getItem("peak_bot_spot_fut_logs_v1") || "[]");
+    renderLogs();
+
+    function fmtPrice(p) {
+      if (!Number.isFinite(p)) return "N/A";
+      if (p >= 1) return p.toFixed(4);
+      if (p >= 0.01) return p.toFixed(5);
+      return p.toFixed(7);
+    }
+
+    function calcRSI(closes, period = 14) {
+      const rsi = new Array(closes.length).fill(null);
+      if (closes.length <= period) return rsi;
+      let gains = 0, losses = 0;
+      for (let i = 1; i <= period; i++) {
+        const d = closes[i] - closes[i - 1];
+        if (d > 0) gains += d; else losses -= d;
+      }
+      let avgG = gains / period, avgL = losses / period;
+      rsi[period] = avgL === 0 ? 100 : 100 - (100 / (1 + avgG / avgL));
+      for (let i = period + 1; i < closes.length; i++) {
+        const d = closes[i] - closes[i - 1];
+        avgG = (avgG * (period - 1) + (d > 0 ? d : 0)) / period;
+        avgL = (avgL * (period - 1) + (d < 0 ? -d : 0)) / period;
+        rsi[i] = avgL === 0 ? 100 : 100 - (100 / (1 + avgG / avgL));
+      }
+      return rsi;
+    }
+
+    function calcStandardPivot(candle) {
+      const { high: H, low: L, close: C } = candle;
+      const PP = (H + L + C) / 3;
+      return {
+        PP,
+        R1: 2 * PP - L,
+        R2: PP + (H - L),
+        R3: H + 2 * (PP - L)
+      };
+    }
+
+    function matchPivotResistance(peakHigh, pivots, mode, tolPct) {
+      const pool = [];
+      if (mode === "ALL_RES") pool.push({ name: "PP", val: pivots.PP });
+      if (mode === "R1_PLUS" || mode === "ALL_RES") pool.push({ name: "R1", val: pivots.R1 });
+      pool.push({ name: "R2", val: pivots.R2 }, { name: "R3", val: pivots.R3 });
+
+      let best = null;
+      for (const lv of pool) {
+        if (!Number.isFinite(lv.val) || lv.val <= 0) continue;
+        const diffPct = ((peakHigh - lv.val) / lv.val) * 100;
+        const absDiff = Math.abs(diffPct);
+        if (absDiff <= tolPct || (diffPct > 0 && diffPct <= tolPct * 2.5)) {
+          if (!best || absDiff < best.absDiff) best = { name: lv.name, val: lv.val, diffPct, absDiff };
+        }
+      }
+      return best;
+    }
+
+    function hasBearishDiv(candles, rsis, startIdx, peakIdx) {
+      const peakHigh = candles[peakIdx].high;
+      const peakRsi = rsis[peakIdx];
+      if (peakRsi == null) return false;
+      for (let i = startIdx; i < peakIdx - 1; i++) {
+        const isLocalHigh = candles[i].high >= (candles[i - 1]?.high ?? 0) &&
+                            candles[i].high >= (candles[i + 1]?.high ?? 0);
+        if (isLocalHigh && rsis[i] != null && peakHigh > candles[i].high && peakRsi < rsis[i] - 2.5) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    async function loadSpotFuturesIntersection() {
+      const poolEl = document.getElementById("poolStatus");
+      const [spotInfoRes, futInfoRes, futPremRes, spotTickRes] = await Promise.all([
+        fetch("https://api.binance.com/api/v3/exchangeInfo"),
+        fetch("https://fapi.binance.com/fapi/v1/exchangeInfo"),
+        fetch("https://fapi.binance.com/fapi/v1/premiumIndex"),
+        fetch("https://api.binance.com/api/v3/ticker/24hr")
+      ]);
+      if (!spotInfoRes.ok || !futInfoRes.ok || !futPremRes.ok || !spotTickRes.ok) {
+        throw new Error("Không tải đủ dữ liệu Spot/Futures từ Binance.");
+      }
+
+      const [spotInfo, futInfo, futPrem, spotTicks] = await Promise.all([
+        spotInfoRes.json(), futInfoRes.json(), futPremRes.json(), spotTickRes.json()
+      ]);
+
+      const futSet = new Set(
+        (futInfo.symbols || [])
+          .filter(s => s.quoteAsset === "USDT" && s.contractType === "PERPETUAL" && s.status === "TRADING")
+          .map(s => s.symbol)
+      );
+
+      const spotSet = new Set(
+        (spotInfo.symbols || [])
+          .filter(s => s.quoteAsset === "USDT" && s.status === "TRADING" && !/(UP|DOWN|BULL|BEAR)USDT$/.test(s.symbol))
+          .map(s => s.symbol)
+      );
+
+      const futMap = new Map();
+      for (const p of futPrem) {
+        futMap.set(p.symbol, { markPrice: parseFloat(p.markPrice), funding: parseFloat(p.lastFundingRate) });
+      }
+
+      const intersected = (spotTicks || [])
+        .filter(t => spotSet.has(t.symbol) && futSet.has(t.symbol) && futMap.has(t.symbol))
+        .sort((a, b) => parseFloat(b.quoteVolume) - parseFloat(a.quoteVolume))
+        .map(t => t.symbol);
+
+      poolEl.textContent = `Cặp Spot ∩ Futures: ${intersected.length} cặp`;
+      poolEl.style.color = "#0ecb81";
+      return { symbols: intersected, futMap };
+    }
+
+    async function analyzeCoin(sym, futMap, cfg) {
+      const fut = futMap.get(sym);
+      if (!fut || !Number.isFinite(fut.markPrice)) return null;
+
+      try {
+        const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=4h&limit=40`);
+        if (!res.ok) return null;
+        const raw = await res.json();
+        if (!Array.isArray(raw) || raw.length < 35) return null;
+
+        const candles = raw.map(k => ({
+          open: +k[1], high: +k[2], low: +k[3], close: +k[4], vol: +k[5]
+        }));
+        const rsis = calcRSI(candles.map(c => c.close), 14);
+        const n = candles.length;
+        const startIdx = n - 18;
+
+        const c1 = candles[n - 2], c2 = candles[n - 1];
+        const peakIdx = c1.high >= c2.high ? n - 2 : n - 1;
+        const peakCandle = candles[peakIdx];
+
+        let max72 = 0;
+        for (let i = startIdx; i < n; i++) if (candles[i].high > max72) max72 = candles[i].high;
+        if (peakCandle.high < max72 * 0.985) return null;
+
+        const refCandle = candles[Math.max(0, peakIdx - 1)];
+        const pivots = calcStandardPivot(refCandle);
+        const pivotMatch = matchPivotResistance(peakCandle.high, pivots, cfg.pivotLevelMode, cfg.pivotTol);
+
+        let volSum = 0, volCnt = 0;
+        for (let i = Math.max(0, peakIdx - 19); i <= peakIdx; i++) {
+          volSum += candles[i].vol; volCnt++;
+        }
+        const volRatio = (volSum / Math.max(volCnt, 1)) > 0 ? peakCandle.vol / (volSum / volCnt) : 1;
+
+        const range = Math.max(peakCandle.high - peakCandle.low, 1e-12);
+        const topWick = ((peakCandle.high - Math.max(peakCandle.open, peakCandle.close)) / range) * 100;
+
+        const bearDiv = hasBearishDiv(candles, rsis, startIdx, peakIdx);
+        const volSpike = volRatio >= cfg.volThreshold;
+
+        const spotPrice = c2.close;
+        const futPrice = fut.markPrice;
+        const spreadPct = spotPrice > 0 ? ((futPrice - spotPrice) / spotPrice) * 100 : 0;
+        const spreadHit = Math.abs(spreadPct) >= cfg.spreadThreshold;
+        const pivHit = Boolean(pivotMatch);
+
+        const score = (bearDiv ? 1 : 0) + (volSpike ? 1 : 0) + (spreadHit ? 1 : 0) + (pivHit ? 1 : 0);
+        if (score < cfg.minScore) return null;
+
+        return {
+          sym, spotPrice, futPrice, rsi: rsis[peakIdx] ?? 50, volRatio, topWick,
+          spreadPct, bearDiv, volSpike, spreadHit, pivHit, pivotMatch, pivots, score
+        };
+      } catch {
+        return null;
+      }
+    }
+
+    async function runScan() {
+      if (isScanning) return;
+      isScanning = true;
+
+      const cfg = {
+        volThreshold: parseFloat(document.getElementById("volThreshold").value) || 2.0,
+        spreadThreshold: parseFloat(document.getElementById("spreadThreshold").value) || 1.5,
+        pivotTol: parseFloat(document.getElementById("pivotTol").value) || 0.6,
+        pivotLevelMode: document.getElementById("pivotLevelMode").value,
+        minScore: parseInt(document.getElementById("minScore").value, 10) || 3,
+        maxPairs: parseInt(document.getElementById("maxPairs").value, 10) || 0,
+        cooldownMs: (parseInt(document.getElementById("cooldownMin").value, 10) || 240) * 60 * 1000
+      };
+
+      const scanBtn = document.getElementById("scanNowBtn");
+      const progressFill = document.getElementById("progressFill");
+      const statusText = document.getElementById("statusText");
+      scanBtn.disabled = true;
+      progressFill.style.width = "0%";
+      statusText.textContent = "Đang giao danh sách Spot & Futures...";
+
+      try {
+        const { symbols: rawSymbols, futMap } = await loadSpotFuturesIntersection();
+        const symbols = cfg.maxPairs > 0 ? rawSymbols.slice(0, cfg.maxPairs) : rawSymbols;
+
+        const hits = [];
+        const batchSize = 12;
+        for (let i = 0; i < symbols.length; i += batchSize) {
+          const batch = symbols.slice(i, i + batchSize);
+          const res = await Promise.all(batch.map(sym => analyzeCoin(sym, futMap, cfg)));
+          res.filter(Boolean).forEach(r => hits.push(r));
+          const done = Math.min(i + batchSize, symbols.length);
+          progressFill.style.width = ((done / symbols.length) * 100).toFixed(1) + "%";
+          statusText.textContent = `Đang quét ${done}/${symbols.length} cặp Spot∩Futures... (Khớp: ${hits.length})`;
+        }
+
+        hits.sort((a, b) => (b.score - a.score) || (b.volRatio - a.volRatio));
+        renderSignals(hits);
+
+        const now = Date.now();
+        let newCount = 0;
+        const ts = new Date().toLocaleString("vi-VN");
+        hits.forEach(a => {
+          const last = alertCooldown.get(a.sym) || 0;
+          if (now - last >= cfg.cooldownMs) {
+            alertCooldown.set(a.sym, now);
+            newCount++;
+            const sp = `${a.spreadPct >= 0 ? "+" : ""}${a.spreadPct.toFixed(2)}%`;
+            const pv = a.pivotMatch ? `${a.pivotMatch.name} (${a.pivotMatch.diffPct >= 0 ? "+" : ""}${a.pivotMatch.diffPct.toFixed(2)}%)` : "-";
+            const flags = [
+              a.bearDiv ? "RSI Div" : "",
+              a.volSpike ? `Vol ${a.volRatio.toFixed(1)}x` : "",
+              a.spreadHit ? `Spread ${sp}` : "",
+              a.pivHit ? `Pivot ${pv}` : "",
+              a.topWick >= 40 ? `Râu ${a.topWick.toFixed(0)}%` : ""
+            ].filter(Boolean).join(" | ");
+            alertLogs.unshift({ time: ts, text: `[${a.score}/4] ${a.sym} S:${fmtPrice(a.spotPrice)} / F:${fmtPrice(a.futPrice)} — ${flags}` });
+          }
+        });
+
+        if (newCount > 0) {
+          alertLogs = alertLogs.slice(0, 150);
+          localStorage.setItem("peak_bot_spot_fut_logs_v1", JSON.stringify(alertLogs));
+          renderLogs();
+        }
+
+        statusText.textContent = `Hoàn tất lúc ${new Date().toLocaleTimeString("vi-VN")} — ${hits.length} cặp khớp (Ghi mới: ${newCount}).`;
+      } catch (e) {
+        statusText.textContent = "Lỗi quét: " + e.message;
+      } finally {
+        scanBtn.disabled = false;
+        isScanning = false;
+      }
+    }
+
+    function renderSignals(list) {
+      const tbody = document.getElementById("signalBody");
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:#848e9c; padding:18px;">Không có cặp Spot ∩ Futures nào chạm ngưỡng ở lần quét này.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map(r => {
+        const sCls = r.score === 4 ? "s4" : (r.score === 3 ? "s3" : "s2");
+        const spTxt = `<span class="${r.spreadPct >= 0 ? 'pos' : 'neg'}">${r.spreadPct >= 0 ? '+' : ''}${r.spreadPct.toFixed(2)}%</span>`;
+        const pivTxt = r.pivotMatch
+          ? `<strong>${r.pivotMatch.name}</strong> (${r.pivotMatch.diffPct >= 0 ? "+" : ""}${r.pivotMatch.diffPct.toFixed(2)}%)`
+          : '<span style="color:#848e9c;">-</span>';
+        const rLevels = `${fmtPrice(r.pivots.R1)} / ${fmtPrice(r.pivots.R2)} / ${fmtPrice(r.pivots.R3)}`;
+
+        const tags = [];
+        if (r.bearDiv) tags.push('<span class="tag div">RSI Div</span>');
+        if (r.volSpike) tags.push('<span class="tag vol">Vol Spike</span>');
+        if (r.spreadHit) tags.push('<span class="tag spr">Spread</span>');
+        if (r.pivHit) tags.push('<span class="tag piv">Pivot</span>');
+        if (r.topWick >= 40) tags.push('<span class="tag wick">Râu dài</span>');
+
+        return `
+          <tr>
+            <td><span class="score-pill ${sCls}">${r.score}/4</span></td>
+            <td><strong>${r.sym}</strong></td>
+            <td style="font-size:12px;">${fmtPrice(r.spotPrice)}<br/><span style="color:#848e9c;">${fmtPrice(r.futPrice)}</span></td>
+            <td>${r.rsi.toFixed(1)}</td>
+            <td>${r.volRatio.toFixed(2)}x</td>
+            <td>${spTxt}</td>
+            <td>${pivTxt}</td>
+            <td style="font-size:12px; color:#848e9c;">${rLevels}</td>
+            <td>${tags.join("")}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderLogs() {
+      const el = document.getElementById("logList");
+      if (!alertLogs.length) {
+        el.innerHTML = `<div class="log-item" style="color:#848e9c;">Chưa có cảnh báo nào được ghi nhận.</div>`;
+        return;
+      }
+      el.innerHTML = alertLogs.map(l =>
+        `<div class="log-item"><span class="log-time">${l.time}</span>${l.text}</div>`
+      ).join("");
+    }
+
+    function clearLogs() {
+      alertLogs = [];
+      localStorage.removeItem("peak_bot_spot_fut_logs_v1");
+      renderLogs();
+    }
+
+    function toggleBot() {
+      const btn = document.getElementById("toggleBotBtn");
+      const badge = document.getElementById("botBadge");
+      if (botTimer) {
+        clearInterval(botTimer);
+        botTimer = null;
+        btn.textContent = "Bật Bot tự động";
+        btn.classList.remove("stop");
+        badge.textContent = "BOT: ĐANG TẮT";
+        badge.classList.remove("on");
+      } else {
+        const mins = Math.max(1, parseInt(document.getElementById("intervalMin").value, 10) || 15);
+        btn.textContent = "Tắt Bot";
+        btn.classList.add("stop");
+        badge.textContent = `BOT: ĐANG CHẠY (${mins}p/lần)`;
+        badge.classList.add("on");
+        runScan();
+        botTimer = setInterval(runScan, mins * 60 * 1000);
+      }
+    }
+  </script>
+</body>
+</html>
